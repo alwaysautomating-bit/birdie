@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Birdie</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      width: 360px;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      font-size: 13px;
+      color: #111827;
+      background: #fff;
+    }
+
+    /* ── Header ─────────────────────────────────────────────── */
+    .header {
+      background: linear-gradient(135deg, #15803d 0%, #22c55e 100%);
+      color: #fff;
+      padding: 13px 16px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .header .bird { font-size: 24px; line-height: 1; }
+    .header h1   { font-size: 17px; font-weight: 700; letter-spacing: -0.2px; }
+    .header .sub { font-size: 11px; opacity: 0.8; margin-top: 1px; }
+
+    /* ── Shared ──────────────────────────────────────────────── */
+    [hidden] { display: none !important; }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #16a34a;
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 10px 20px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.12s;
+    }
+    .btn:hover  { background: #15803d; }
+    .btn:active { background: #166534; }
+    .btn-sm { font-size: 12px; padding: 7px 14px; }
+
+    /* ── Idle ────────────────────────────────────────────────── */
+    #idle {
+      padding: 22px 16px;
+      text-align: center;
+    }
+    #idle p {
+      color: #6b7280;
+      font-size: 12px;
+      line-height: 1.55;
+      margin-bottom: 14px;
+    }
+
+    /* ── Loading ─────────────────────────────────────────────── */
+    #loading {
+      padding: 36px 16px;
+      text-align: center;
+    }
+    .spinner {
+      width: 28px; height: 28px;
+      border: 3px solid #e5e7eb;
+      border-top-color: #16a34a;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      margin: 0 auto 12px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    #loading p { color: #6b7280; font-size: 12px; }
+
+    /* ── Results ─────────────────────────────────────────────── */
+    #results { padding-bottom: 14px; }
+
+    /* confidence banner */
+    .conf-bar {
+      padding: 9px 16px;
+      font-size: 12px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .conf-bar.high   { background: #dcfce7; color: #15803d; }
+    .conf-bar.medium { background: #fef9c3; color: #92400e; }
+    .conf-bar.low    { background: #fee2e2; color: #991b1b; }
+    .conf-dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+    .high   .conf-dot { background: #16a34a; }
+    .medium .conf-dot { background: #d97706; }
+    .low    .conf-dot { background: #dc2626; }
+
+    /* section */
+    .section {
+      padding: 11px 16px;
+      border-top: 1px solid #f3f4f6;
+    }
+    .section-title {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: #9ca3af;
+      margin-bottom: 7px;
+    }
+
+    /* attribute rows */
+    .attr-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      padding: 2px 0;
+    }
+    .attr-label { color: #6b7280; flex-shrink: 0; }
+    .attr-value { font-weight: 500; text-align: right; }
+    .attr-null  { color: #d1d5db; font-style: italic; font-weight: 400; }
+
+    /* bundle */
+    .bundle-list { list-style: none; }
+    .bundle-list li {
+      padding: 2px 0 2px 14px;
+      position: relative;
+      color: #374151;
+    }
+    .bundle-list li::before {
+      content: '·';
+      position: absolute;
+      left: 4px;
+      color: #9ca3af;
+    }
+
+    /* ambiguous fields */
+    .ambig-pills { display: flex; flex-wrap: wrap; gap: 4px; }
+    .ambig-pill {
+      background: #fef3c7;
+      color: #92400e;
+      border-radius: 4px;
+      padding: 2px 8px;
+      font-size: 11px;
+      font-weight: 500;
+    }
+
+    /* BAE trust score */
+    .score-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .score-num { font-size: 26px; font-weight: 700; line-height: 1; }
+    .score-num.green  { color: #16a34a; }
+    .score-num.yellow { color: #ca8a04; }
+    .score-num.red    { color: #dc2626; }
+
+    .verdict-badge {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 9px;
+      border-radius: 4px;
+    }
+    .verdict-badge.strong { background: #dcfce7; color: #15803d; }
+    .verdict-badge.border { background: #fef9c3; color: #92400e; }
+    .verdict-badge.alert  { background: #fee2e2; color: #991b1b; }
+
+    .score-track {
+      height: 7px;
+      background: #e5e7eb;
+      border-radius: 4px;
+      overflow: hidden;
+      margin-top: 8px;
+    }
+    .score-fill {
+      height: 100%;
+      border-radius: 4px;
+      transition: width 0.45s ease;
+    }
+    .score-fill.green  { background: #16a34a; }
+    .score-fill.yellow { background: #eab308; }
+    .score-fill.red    { background: #dc2626; }
+
+    .bae-pending { color: #9ca3af; font-size: 12px; font-style: italic; }
+
+    /* verdict rationale */
+    .verdict-rationale {
+      color: #4b5563;
+      font-size: 11px;
+      line-height: 1.55;
+      margin-top: 8px;
+    }
+
+    /* signal weights breakdown */
+    .signals { margin-top: 8px; border-top: 1px solid #f3f4f6; padding-top: 6px; }
+    .signal-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 2px 0;
+      font-size: 11px;
+    }
+    .signal-name { color: #9ca3af; }
+    .signal-val  { font-weight: 600; color: #374151; font-variant-numeric: tabular-nums; }
+
+    /* notes */
+    .notes-text { color: #4b5563; font-size: 12px; line-height: 1.55; }
+
+    /* footer */
+    .footer { padding: 4px 16px 0; text-align: center; }
+
+    /* ── Error ───────────────────────────────────────────────── */
+    #error { padding: 24px 16px; text-align: center; }
+    .err-icon { font-size: 30px; margin-bottom: 10px; }
+    #errorMsg {
+      color: #374151;
+      font-size: 12px;
+      line-height: 1.6;
+      white-space: pre-line;
+      margin-bottom: 14px;
+    }
+    .btn-ghost {
+      background: #f3f4f6;
+      color: #374151;
+      border: 1px solid #d1d5db;
+    }
+    .btn-ghost:hover { background: #e5e7eb; }
+  </style>
+</head>
+<body>
+
+  <!-- Header -->
+  <div class="header">
+    <span class="bird">🐦</span>
+    <div>
+      <h1>Birdie</h1>
+      <div class="sub">Listing intelligence for sellers</div>
+    </div>
+  </div>
+
+  <!-- Idle -->
+  <div id="idle">
+    <p>Scrapes this product listing and returns extracted attributes.</p>
+    <button class="btn" id="analyzeBtn">⚡ Analyze listing</button>
+  </div>
+
+  <!-- Loading -->
+  <div id="loading" hidden>
+    <div class="spinner"></div>
+    <p>Analyzing listing…</p>
+  </div>
+
+  <!-- Results -->
+  <div id="results" hidden>
+
+    <div id="confBanner"></div>
+
+    <div class="section">
+      <div class="section-title">Extracted attributes</div>
+      <div class="attr-row"><span class="attr-label">Product type</span><span id="r-type"  class="attr-value"></span></div>
+      <div class="attr-row"><span class="attr-label">Size</span>        <span id="r-size"  class="attr-value"></span></div>
+      <div class="attr-row"><span class="attr-label">Brand</span>       <span id="r-brand" class="attr-value"></span></div>
+      <div class="attr-row"><span class="attr-label">Mount</span>       <span id="r-mount" class="attr-value"></span></div>
+      <div class="attr-row"><span class="attr-label">Power</span>       <span id="r-power" class="attr-value"></span></div>
+      <div class="attr-row"><span class="attr-label">Color temps</span> <span id="r-color" class="attr-value"></span></div>
+    </div>
+
+    <div class="section" id="bundleSection">
+      <div class="section-title">Bundle contents</div>
+      <ul class="bundle-list" id="r-bundle"></ul>
+    </div>
+
+    <div class="section" id="ambigSection" hidden>
+      <div class="section-title">⚠ Ambiguous fields</div>
+      <div class="ambig-pills" id="r-ambig"></div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">BAE trust score</div>
+      <div id="r-bae"></div>
+    </div>
+
+    <div class="section" id="notesSection" hidden>
+      <div class="section-title">Notes</div>
+      <div class="notes-text" id="r-notes"></div>
+    </div>
+
+    <div class="footer">
+      <button class="btn btn-sm" id="reanalyzeBtn">↺ Analyze again</button>
+    </div>
+
+  </div>
+
+  <!-- Error -->
+  <div id="error" hidden>
+    <div class="err-icon">⚠️</div>
+    <p id="errorMsg"></p>
+    <button class="btn btn-sm btn-ghost" id="retryBtn">Try again</button>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>

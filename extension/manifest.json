@@ -1,0 +1,28 @@
+{
+  "manifest_version": 3,
+  "name": "Birdie",
+  "version": "0.1.0",
+  "description": "Pricing intelligence for TikTok Shop sellers",
+
+  "permissions": ["activeTab", "scripting", "tabs"],
+  "host_permissions": [
+    "https://www.amazon.com/*",
+    "https://www.tiktok.com/*"
+  ],
+
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Birdie — analyze this listing",
+    "default_icon": {
+      "16":  "icons/icon16.png",
+      "48":  "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+
+  "icons": {
+    "16":  "icons/icon16.png",
+    "48":  "icons/icon48.png",
+    "128": "icons/icon128.png"
+  }
+}

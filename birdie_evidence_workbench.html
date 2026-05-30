@@ -1,0 +1,456 @@
+
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}
+.panel{background:var(--color-background-primary);border:0.5px solid var(--color-border-tertiary);border-radius:var(--border-radius-lg);padding:1rem 1.25rem}
+.badge{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:500;padding:2px 8px;border-radius:20px}
+.badge-success{background:var(--color-background-success);color:var(--color-text-success)}
+.badge-warning{background:var(--color-background-warning);color:var(--color-text-warning)}
+.badge-danger{background:var(--color-background-danger);color:var(--color-text-danger)}
+.badge-info{background:var(--color-background-info);color:var(--color-text-info)}
+.field-row{display:flex;align-items:flex-start;gap:8px;padding:5px 0;border-bottom:0.5px solid var(--color-border-tertiary)}
+.field-row:last-child{border-bottom:none}
+.field-label{font-size:12px;color:var(--color-text-secondary);font-family:var(--font-mono);min-width:140px;padding-top:1px}
+.field-value{font-size:12px;color:var(--color-text-primary);font-family:var(--font-mono)}
+.field-null{font-size:12px;color:var(--color-text-tertiary);font-style:italic}
+.pill{background:var(--color-background-secondary);border:0.5px solid var(--color-border-tertiary);color:var(--color-text-secondary);font-size:11px;padding:2px 7px;border-radius:4px;font-family:var(--font-mono);display:inline-block;margin:1px}
+.listing-btn{width:100%;text-align:left;background:var(--color-background-primary);border:0.5px solid var(--color-border-tertiary);border-radius:var(--border-radius-md);padding:12px;cursor:pointer;transition:border-color 0.15s}
+.listing-btn:hover{border-color:var(--color-border-secondary)}
+.listing-btn.active{border:1.5px solid var(--color-border-info);background:var(--color-background-info)}
+.trust-bar-track{height:6px;background:var(--color-background-secondary);border-radius:3px;overflow:hidden;margin-top:4px}
+.trust-bar-fill{height:100%;border-radius:3px;transition:width 0.4s ease}
+.section-label{font-size:11px;font-weight:500;color:var(--color-text-secondary);text-transform:uppercase;letter-spacing:0.05em;margin-bottom:8px}
+.feedback-btn{font-size:12px;padding:5px 12px;border-radius:var(--border-radius-md);border:0.5px solid var(--color-border-secondary);background:var(--color-background-primary);color:var(--color-text-primary);cursor:pointer}
+.feedback-btn:hover{background:var(--color-background-secondary)}
+.feedback-btn.selected-accurate{background:var(--color-background-success);border-color:var(--color-border-success);color:var(--color-text-success)}
+.feedback-btn.selected-partial{background:var(--color-background-warning);border-color:var(--color-border-warning);color:var(--color-text-warning)}
+.feedback-btn.selected-inaccurate{background:var(--color-background-danger);border-color:var(--color-border-danger);color:var(--color-text-danger)}
+.pipeline-step{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--color-text-secondary);padding:3px 0}
+.pipeline-step.done{color:var(--color-text-success)}
+.pipeline-step.running{color:var(--color-text-info)}
+.spinner{display:inline-block;width:10px;height:10px;border:1.5px solid var(--color-border-info);border-top-color:transparent;border-radius:50%;animation:spin 0.7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+</style>
+
+<h2 class="sr-only">Birdie evidence workbench — extract product attributes, score trust, and submit human feedback</h2>
+
+<div style="padding:1rem 0">
+
+<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1.5rem">
+  <div style="display:flex;align-items:center;gap:10px">
+    <div style="width:32px;height:32px;border-radius:8px;background:var(--color-background-success);display:flex;align-items:center;justify-content:center">
+      <i class="ti ti-feather" style="font-size:16px;color:var(--color-text-success)" aria-hidden="true"></i>
+    </div>
+    <div>
+      <div style="font-size:15px;font-weight:500;color:var(--color-text-primary)">Birdie</div>
+      <div style="font-size:11px;color:var(--color-text-tertiary)">evidence workbench — ring lights</div>
+    </div>
+  </div>
+  <div style="display:flex;gap:6px;align-items:center">
+    <span id="db-status" class="badge badge-info"><i class="ti ti-database" style="font-size:11px" aria-hidden="true"></i> ready</span>
+    <input id="api-key-input" type="password" placeholder="OpenAI key…" title="Paste your OpenAI API key"
+      style="font-size:11px;padding:3px 8px;border-radius:var(--border-radius-md);border:0.5px solid var(--color-border-secondary);background:var(--color-background-secondary);color:var(--color-text-primary);width:150px"
+      oninput="saveKey(this.value)">
+  </div>
+</div>
+
+<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:16px">
+
+  <div style="display:flex;flex-direction:column;gap:10px">
+    <div class="section-label">listings</div>
+
+    <div id="listings-container" style="display:flex;flex-direction:column;gap:8px"></div>
+
+    <button onclick="runAll()" id="run-all-btn" style="margin-top:4px;font-size:12px;padding:7px 14px;border-radius:var(--border-radius-md);border:0.5px solid var(--color-border-secondary);background:var(--color-background-primary);color:var(--color-text-primary);cursor:pointer;display:flex;align-items:center;gap:6px">
+      <i class="ti ti-player-play" style="font-size:13px" aria-hidden="true"></i> run all three
+    </button>
+
+    <div id="pipeline-log" style="display:none;margin-top:8px" class="panel">
+      <div class="section-label">pipeline</div>
+      <div id="pipeline-steps" style="display:flex;flex-direction:column;gap:2px"></div>
+    </div>
+  </div>
+
+  <div style="display:flex;flex-direction:column;gap:12px">
+
+    <div id="result-panel" class="panel" style="min-height:260px">
+      <div id="result-placeholder" style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:200px;gap:8px">
+        <i class="ti ti-circle-dashed" style="font-size:28px;color:var(--color-text-tertiary)" aria-hidden="true"></i>
+        <span style="font-size:13px;color:var(--color-text-tertiary)">select a listing to extract</span>
+      </div>
+      <div id="result-content" style="display:none"></div>
+    </div>
+
+    <div id="bae-panel" style="display:none" class="panel">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+        <div class="section-label" style="margin-bottom:0">BAE score</div>
+        <span id="bae-verdict-badge" class="badge"></span>
+      </div>
+      <div style="display:flex;align-items:baseline;gap:6px;margin-bottom:6px">
+        <span id="bae-score-num" style="font-size:24px;font-weight:500;color:var(--color-text-primary)">—</span>
+        <span style="font-size:12px;color:var(--color-text-secondary)">/ 100 trust</span>
+      </div>
+      <div class="trust-bar-track"><div id="bae-bar" class="trust-bar-fill" style="width:0%;background:var(--color-background-success)"></div></div>
+      <div id="bae-signals" style="margin-top:12px;display:flex;flex-direction:column;gap:3px"></div>
+      <div id="bae-rationale" style="margin-top:10px;font-size:12px;color:var(--color-text-secondary);line-height:1.6"></div>
+    </div>
+
+    <div id="feedback-panel" style="display:none" class="panel">
+      <div class="section-label">human feedback</div>
+      <div style="display:flex;gap:6px;margin-bottom:10px" id="rating-btns">
+        <button class="feedback-btn" onclick="setRating('accurate')">accurate</button>
+        <button class="feedback-btn" onclick="setRating('partially_accurate')">partial</button>
+        <button class="feedback-btn" onclick="setRating('inaccurate')">inaccurate</button>
+      </div>
+      <textarea id="feedback-notes" placeholder="field corrections or notes..." style="width:100%;font-size:12px;padding:8px;border-radius:var(--border-radius-md);border:0.5px solid var(--color-border-secondary);background:var(--color-background-secondary);color:var(--color-text-primary);resize:vertical;min-height:56px;font-family:var(--font-sans)"></textarea>
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-top:8px">
+        <span id="feedback-saved" style="font-size:11px;color:var(--color-text-success);display:none"><i class="ti ti-check" style="font-size:11px" aria-hidden="true"></i> saved to human_feedback</span>
+        <button onclick="submitFeedback()" style="font-size:12px;padding:5px 14px;border-radius:var(--border-radius-md);border:0.5px solid var(--color-border-secondary);background:var(--color-background-primary);color:var(--color-text-primary);cursor:pointer;margin-left:auto">
+          submit <i class="ti ti-arrow-right" style="font-size:12px" aria-hidden="true"></i>
+        </button>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<div id="summary-bar" style="display:none;margin-top:16px" class="panel">
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+    <div style="font-size:12px;font-weight:500;color:var(--color-text-success)"><i class="ti ti-check" style="font-size:13px" aria-hidden="true"></i> all three extracted</div>
+    <button onclick="sendPrompt('Show me the BAE ranking across all three Birdie listings and explain which would make the strongest pricing comparable')" style="font-size:11px;padding:4px 10px;border-radius:var(--border-radius-md);border:0.5px solid var(--color-border-secondary);background:var(--color-background-primary);color:var(--color-text-secondary);cursor:pointer">rank comparables ↗</button>
+  </div>
+  <div id="summary-cards" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px"></div>
+</div>
+
+</div>
+
+<script>
+const LISTINGS=[
+  {id:"clean",label:"Clean",badge:"well-structured",badgeClass:"badge-success",
+   title:'Neewer 10" Ring Light Kit with 61" Tripod Stand, Phone Holder, USB Powered, 3 Color Modes',
+   description:"Professional ring light for video, YouTube, TikTok, photography",
+   bullets:["10 inch ring light","61 inch tripod stand included","Phone holder included","USB powered","3 color modes: warm/neutral/cool","Neewer brand"],
+   platform:"amazon",price:32.99},
+  {id:"unclear",label:"Unclear",badge:"missing attributes",badgeClass:"badge-warning",
+   title:"Ring Light with Stand TikTok YouTube Video Lighting Kit Selfie Circle Light",
+   description:"Perfect for streaming, makeup, selfies. Easy setup.",
+   bullets:["Great for TikTok and YouTube","Flexible stand included","Multiple brightness levels","USB connection"],
+   platform:"tiktok_shop",price:null},
+  {id:"ambiguous",label:"Ambiguous",badge:"bundle unclear",badgeClass:"badge-danger",
+   title:"18 inch Professional Studio Ring Light Set 3200K-5500K Dimmable with 6ft Heavy Duty Stand",
+   description:"Studio grade ring light for professional photography and video production",
+   bullets:["18 inch diameter","3200K-5500K color temperature range","Dimmable brightness","6ft heavy duty stand","Professional studio use"],
+   platform:"amazon",price:89.99}
+];
+
+const state={results:{},loading:{},feedback:{},selectedId:null};
+
+function renderListings(){
+  const c=document.getElementById('listings-container');
+  c.innerHTML='';
+  LISTINGS.forEach(l=>{
+    const div=document.createElement('button');
+    div.className='listing-btn'+(state.selectedId===l.id?' active':'');
+    div.id='btn-'+l.id;
+    div.onclick=()=>extract(l);
+    const safePrice=typeof l.price==='number'?'$'+l.price.toFixed(2):'price unknown';
+    div.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+      <div style="display:flex;gap:6px;align-items:center">
+        <span style="font-size:13px;font-weight:500;color:var(--color-text-primary)">${l.label}</span>
+        <span class="badge ${l.badgeClass}">${l.badge}</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:6px">
+        ${state.loading[l.id]?'<span class="spinner"></span>':''}
+        ${state.results[l.id]&&!state.loading[l.id]?'<i class="ti ti-check" style="font-size:13px;color:var(--color-text-success)" aria-hidden="true"></i>':''}
+        <span style="font-size:11px;color:var(--color-text-tertiary)">${safePrice}</span>
+      </div>
+    </div>
+    <p style="font-size:11px;color:var(--color-text-secondary);line-height:1.4;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical">${l.title}</p>`;
+    c.appendChild(div);
+  });
+}
+
+function setPipelineStep(id,text,status){
+  const log=document.getElementById('pipeline-log');
+  log.style.display='block';
+  let el=document.getElementById('ps-'+id);
+  if(!el){
+    el=document.createElement('div');
+    el.id='ps-'+id;
+    el.className='pipeline-step';
+    document.getElementById('pipeline-steps').appendChild(el);
+  }
+  const icons={done:'<i class="ti ti-check" style="font-size:12px" aria-hidden="true"></i>',running:'<span class="spinner"></span>',pending:'<i class="ti ti-circle-dashed" style="font-size:12px" aria-hidden="true"></i>'};
+  el.className='pipeline-step '+(status==='done'?'done':status==='running'?'running':'');
+  el.innerHTML=`${icons[status]||icons.pending} ${text}`;
+}
+
+async function extract(listing){
+  if(state.loading[listing.id])return;
+  state.loading[listing.id]=true;
+  state.selectedId=listing.id;
+  renderListings();
+  showResultLoading();
+
+  document.getElementById('bae-panel').style.display='none';
+  document.getElementById('feedback-panel').style.display='none';
+
+  const ps=listing.id;
+  setPipelineStep(ps+'-1','ingesting raw listing',  'running');
+
+  const prompt=`You are Birdie, a product attribute extractor for e-commerce pricing research.
+
+Extract structured attributes from this ring light listing. Return ONLY valid JSON, no markdown, no explanation.
+
+Listing:
+TITLE: ${listing.title}
+DESCRIPTION: ${listing.description}
+BULLETS: ${listing.bullets.join(' | ')}
+PRICE: ${listing.price!=null?'$'+listing.price:'unknown'}
+PLATFORM: ${listing.platform}
+
+Return this exact JSON shape:
+{
+  "product_type": "ring light",
+  "size_inches": <number or null>,
+  "power_source": <"USB" | "AC" | "battery" | null>,
+  "bundle_contents": [<array of strings>],
+  "mount_type": <"floor_standing" | "desktop" | "clip" | null>,
+  "color_temp_modes": <string describing modes or null>,
+  "brand_name": <string or null>,
+  "brand_status": <"branded" | "generic">,
+  "ambiguous_fields": [<field names that are unclear or missing>],
+  "extraction_confidence": <"high" | "medium" | "low">,
+  "extraction_notes": <one sentence explaining confidence level>,
+  "bae": {
+    "trust_score": <integer 0-100>,
+    "ambiguity_density": <float 0-1>,
+    "contradiction_count": <integer>,
+    "verdict": <"strong_comparable" | "borderline_spec" | "spec_scent_alert">,
+    "verdict_rationale": <one sentence>,
+    "signal_weights": {
+      "coherent_attributes": <float 0-1>,
+      "brand_continuity": <float 0-1>,
+      "bundle_clarity": <float 0-1>,
+      "price_plausibility": <float 0-1>,
+      "keyword_stuffing_penalty": <float 0-1>
+    }
+  }
+}`;
+
+  try{
+    await delay(300);
+    setPipelineStep(ps+'-1','raw listing ingested','done');
+    setPipelineStep(ps+'-2','running claude extraction','running');
+
+    const apiKey=getApiKey();
+    if(!apiKey)throw new Error('Paste your OpenAI API key into the field at the top right.');
+    const resp=await fetch('https://api.openai.com/v1/chat/completions',{
+      method:'POST',
+      headers:{'Content-Type':'application/json','Authorization':'Bearer '+apiKey},
+      body:JSON.stringify({
+        model:'gpt-4o-mini',
+        max_tokens:1024,
+        response_format:{type:'json_object'},
+        messages:[
+          {role:'system',content:'You are Birdie, a product attribute extractor for e-commerce pricing research. Return only valid JSON matching the requested schema exactly. No markdown. No explanation.'},
+          {role:'user',content:prompt}
+        ]
+      })
+    });
+
+    const data=await resp.json();
+    if(data.error)throw new Error(data.error.message);
+    const parsed=JSON.parse(data.choices[0].message.content||'{}');
+
+    setPipelineStep(ps+'-2','extraction complete','done');
+    setPipelineStep(ps+'-3','scoring BAE trust layer','running');
+    await delay(200);
+    setPipelineStep(ps+'-3','BAE scored','done');
+    setPipelineStep(ps+'-4','ready for human feedback','done');
+
+    state.results[listing.id]=parsed;
+    renderResult(listing,parsed);
+    renderBAE(parsed.bae);
+    renderFeedbackPanel(listing.id);
+    renderSummary();
+
+  }catch(err){
+    setPipelineStep(ps+'-2','extraction failed','done');
+    showResultError(err.message);
+  }finally{
+    state.loading[listing.id]=false;
+    renderListings();
+  }
+}
+
+async function runAll(){
+  document.getElementById('pipeline-steps').innerHTML='';
+  for(const l of LISTINGS){await extract(l);}
+}
+
+function delay(ms){return new Promise(r=>setTimeout(r,ms));}
+
+function showResultLoading(){
+  document.getElementById('result-placeholder').style.display='none';
+  document.getElementById('result-content').style.display='block';
+  document.getElementById('result-content').innerHTML=`<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:160px;gap:8px"><span class="spinner" style="width:20px;height:20px;border-width:2px"></span><span style="font-size:12px;color:var(--color-text-secondary)">extracting attributes...</span></div>`;
+}
+
+function showResultError(msg){
+  document.getElementById('result-content').innerHTML=`<div style="font-size:12px;color:var(--color-text-danger);padding:1rem">${msg}</div>`;
+}
+
+function renderResult(listing,r){
+  document.getElementById('result-placeholder').style.display='none';
+  document.getElementById('result-content').style.display='block';
+
+  const confBadge=r.extraction_confidence==='high'?'badge-success':r.extraction_confidence==='medium'?'badge-warning':'badge-danger';
+
+  const fields=[
+    ['product_type',r.product_type],
+    ['size_inches',r.size_inches],
+    ['power_source',r.power_source],
+    ['bundle_contents',r.bundle_contents],
+    ['mount_type',r.mount_type],
+    ['color_temp_modes',r.color_temp_modes],
+    ['brand_name',r.brand_name],
+    ['brand_status',r.brand_status],
+  ];
+
+  const fieldRows=fields.map(([k,v])=>{
+    let val;
+    if(v===null||v===undefined){val=`<span class="field-null">null</span>`;}
+    else if(Array.isArray(v)){
+      val=v.length?v.map(x=>`<span class="pill">${x}</span>`).join(''):'<span class="field-null">[]</span>';
+    }else{val=`<span class="field-value">${v}</span>`;}
+    return `<div class="field-row"><span class="field-label">${k}</span><div style="flex:1">${val}</div></div>`;
+  }).join('');
+
+  const ambigSection=r.ambiguous_fields&&r.ambiguous_fields.length?
+    `<div style="margin-top:10px;padding:8px 10px;border-radius:var(--border-radius-md);background:var(--color-background-warning);border:0.5px solid var(--color-border-warning)">
+      <div style="font-size:11px;font-weight:500;color:var(--color-text-warning);margin-bottom:4px"><i class="ti ti-alert-triangle" style="font-size:11px" aria-hidden="true"></i> ambiguous fields</div>
+      <div>${r.ambiguous_fields.map(f=>`<span class="pill">${f}</span>`).join('')}</div>
+    </div>`:'';
+
+  document.getElementById('result-content').innerHTML=`
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+      <span style="font-size:13px;font-weight:500;color:var(--color-text-primary)">${listing.label} — extracted</span>
+      <span class="badge ${confBadge}">${r.extraction_confidence} confidence</span>
+    </div>
+    ${fieldRows}
+    ${ambigSection}
+    ${r.extraction_notes?`<p style="margin-top:10px;font-size:11px;color:var(--color-text-secondary);line-height:1.6;padding:8px;background:var(--color-background-secondary);border-radius:var(--border-radius-md)">${r.extraction_notes}</p>`:''}
+  `;
+}
+
+function renderBAE(bae){
+  if(!bae)return;
+  const panel=document.getElementById('bae-panel');
+  panel.style.display='block';
+
+  const score=Math.round(bae.trust_score||0);
+  document.getElementById('bae-score-num').textContent=score;
+
+  const bar=document.getElementById('bae-bar');
+  bar.style.width=score+'%';
+  bar.style.background=score>=70?'var(--color-background-success)':score>=40?'var(--color-background-warning)':'var(--color-background-danger)';
+
+  const verdictMap={
+    strong_comparable:{cls:'badge-success',label:'strong comparable'},
+    borderline_spec:{cls:'badge-warning',label:'borderline spec'},
+    spec_scent_alert:{cls:'badge-danger',label:'spec scent alert'}
+  };
+  const v=verdictMap[bae.verdict]||{cls:'badge-info',label:bae.verdict||'—'};
+  const vb=document.getElementById('bae-verdict-badge');
+  vb.className='badge '+v.cls;
+  vb.textContent=v.label;
+
+  const sw=bae.signal_weights||{};
+  const signalLabels={
+    coherent_attributes:'coherent attributes',
+    brand_continuity:'brand continuity',
+    bundle_clarity:'bundle clarity',
+    price_plausibility:'price plausibility',
+    keyword_stuffing_penalty:'keyword stuffing'
+  };
+  const signalHtml=Object.entries(sw).map(([k,val])=>{
+    const pct=Math.round((val||0)*100);
+    const ispenalty=k.includes('penalty');
+    const barColor=ispenalty?(pct>30?'var(--color-background-danger)':'var(--color-background-success)'):(pct>=60?'var(--color-background-success)':pct>=30?'var(--color-background-warning)':'var(--color-background-danger)');
+    return `<div style="display:flex;align-items:center;gap:8px;padding:2px 0">
+      <span style="font-size:11px;color:var(--color-text-secondary);min-width:140px">${signalLabels[k]||k}</span>
+      <div style="flex:1;height:4px;background:var(--color-background-secondary);border-radius:2px;overflow:hidden">
+        <div style="height:100%;width:${pct}%;background:${barColor};border-radius:2px"></div>
+      </div>
+      <span style="font-size:11px;color:var(--color-text-tertiary);min-width:28px;text-align:right">${pct}%</span>
+    </div>`;
+  }).join('');
+
+  document.getElementById('bae-signals').innerHTML=signalHtml;
+  document.getElementById('bae-rationale').textContent=bae.verdict_rationale||'';
+}
+
+function renderFeedbackPanel(id){
+  document.getElementById('feedback-panel').style.display='block';
+  document.getElementById('feedback-saved').style.display='none';
+  if(state.feedback[id]){
+    setRating(state.feedback[id].rating,false);
+    document.getElementById('feedback-notes').value=state.feedback[id].notes||'';
+  }else{
+    document.querySelectorAll('.feedback-btn').forEach(b=>{b.className='feedback-btn';});
+    document.getElementById('feedback-notes').value='';
+  }
+}
+
+let currentRating=null;
+function setRating(r,updateState=true){
+  currentRating=r;
+  const map={accurate:'selected-accurate',partially_accurate:'selected-partial',inaccurate:'selected-inaccurate'};
+  const btns=document.querySelectorAll('#rating-btns .feedback-btn');
+  const labels={accurate:'accurate',partially_accurate:'partial',inaccurate:'inaccurate'};
+  btns.forEach(b=>{
+    const rk=b.textContent.trim()==='accurate'?'accurate':b.textContent.trim()==='partial'?'partially_accurate':'inaccurate';
+    b.className='feedback-btn'+(rk===r?' '+map[r]:'');
+  });
+}
+
+function submitFeedback(){
+  if(!state.selectedId)return;
+  const notes=document.getElementById('feedback-notes').value;
+  state.feedback[state.selectedId]={rating:currentRating,notes,submitted_at:new Date().toISOString()};
+  const saved=document.getElementById('feedback-saved');
+  saved.style.display='inline-flex';
+  setTimeout(()=>saved.style.display='none',2500);
+}
+
+function renderSummary(){
+  const done=LISTINGS.every(l=>state.results[l.id]);
+  const bar=document.getElementById('summary-bar');
+  if(!done){bar.style.display='none';return;}
+  bar.style.display='block';
+  const cards=document.getElementById('summary-cards');
+  cards.innerHTML=LISTINGS.map(l=>{
+    const r=state.results[l.id];
+    const bae=r&&r.bae;
+    const score=bae?Math.round(bae.trust_score):'—';
+    const conf=r?r.extraction_confidence:'—';
+    const confCls=conf==='high'?'badge-success':conf==='medium'?'badge-warning':'badge-danger';
+    const ambig=r&&r.ambiguous_fields?r.ambiguous_fields.length:0;
+    return `<div style="background:var(--color-background-secondary);border-radius:var(--border-radius-md);padding:10px">
+      <div style="font-size:11px;color:var(--color-text-secondary);margin-bottom:6px">${l.label}</div>
+      <div style="font-size:20px;font-weight:500;color:var(--color-text-primary);margin-bottom:4px">${score}<span style="font-size:11px;font-weight:400;color:var(--color-text-tertiary)"> trust</span></div>
+      <div style="display:flex;gap:4px;flex-wrap:wrap">
+        <span class="badge ${confCls}">${conf}</span>
+        <span class="badge badge-info">${ambig} ambiguous</span>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function getApiKey(){return localStorage.getItem('birdie_openai_key')||'';}
+function saveKey(v){localStorage.setItem('birdie_openai_key',v);}
+(function initKey(){const k=getApiKey();if(k){const el=document.getElementById('api-key-input');if(el)el.value=k;}})();
+
+renderListings();
+</script>
